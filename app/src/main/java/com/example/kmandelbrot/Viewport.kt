@@ -65,6 +65,12 @@ data class Viewport(
         )
     }
 
+    /**
+     * How many times this view is magnified compared with the view of the whole set ([fitWholeSet]) at the same
+     * size: 1 when fully zoomed out. It depends only on the scale and the shorter side, so rotating keeps it.
+     */
+    fun magnification(): Double = maxScale() / scale
+
     /** The scale at which the whole set just fits: the zoom-out limit for this image size. */
     private fun maxScale(): Double = fitWholeSet(width, height).scale
 

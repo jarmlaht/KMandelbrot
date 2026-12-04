@@ -151,6 +151,30 @@ class ViewportTest {
     }
 
     @Test
+    fun wholeSetViewHasMagnificationOneInPortraitAndLandscape() {
+        assertEquals(1.0, Viewport.fitWholeSet(width = 1080, height = 2400).magnification(), delta)
+        assertEquals(1.0, Viewport.fitWholeSet(width = 2400, height = 1080).magnification(), delta)
+    }
+
+    @Test
+    fun halvingTheScaleDoublesTheMagnification() {
+        val wholeSet = Viewport.fitWholeSet(width = 1080, height = 2400)
+
+        val zoomed = wholeSet.copy(scale = wholeSet.scale / 2)
+
+        assertEquals(2.0, zoomed.magnification(), delta)
+    }
+
+    @Test
+    fun rotationKeepsTheMagnification() {
+        val portrait = zoomedIn.resizedTo(width = 1080, height = 2400)
+
+        val landscape = portrait.resizedTo(width = 2400, height = 1080)
+
+        assertEquals(portrait.magnification(), landscape.magnification(), delta)
+    }
+
+    @Test
     fun placementOfTheSameViewportIsTheIdentity() {
         assertEquals(ImagePlacement(left = 0.0, top = 0.0, scaleFactor = 1.0), zoomedIn.placementOf(zoomedIn))
     }

@@ -76,6 +76,7 @@ fun MandelbrotScreen(
             InfoSettingsPanel(
                 centerRe = viewModel.imageViewport?.centerRe,
                 centerIm = viewModel.imageViewport?.centerIm,
+                magnification = viewModel.imageViewport?.magnification(),
                 iterationLimit = viewModel.imageIterationLimit,
                 settings = viewModel.iterationSettings,
                 palette = viewModel.paletteColors,

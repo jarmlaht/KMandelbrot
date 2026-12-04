@@ -8,6 +8,8 @@
     <string name="image_center_coordinates">Image center coordinates</string>
     <string name="coordinate_x">x: %1$s</string>
     <string name="coordinate_y">y: %1$s</string>
+    <string name="magnification_level">Magnification level</string>
+    <string name="magnification_value">%1$s×</string>
     <string name="current_iteration_count">Current iteration count</string>
     <string name="maximum_iteration">Maximum iteration</string>
     <string name="maximum_iteration_range">%1$,d – %2$,d</string>
