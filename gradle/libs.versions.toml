@@ -1,5 +1,5 @@
 [versions]
-agp = "9.5.1"
+agp = "9.5.3"
 # Must match the Kotlin version bundled with AGP (see `./gradlew buildEnvironment`).
 kotlin = "2.2.10"
 composeBom = "2026.09.00"

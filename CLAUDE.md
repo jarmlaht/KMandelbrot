@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 KMandelbrot is an Android app, written in Kotlin, that draws the Mandelbrot fractal full screen.
 
-Current state: the app renders the set full screen in both orientations, black inside the set and coloured outside it by escape iteration count on a red-to-yellow gradient. The view can be zoomed with a pinch and moved with a drag. A menu button opens an info/settings view on top of the image, showing the image centre and iteration limit and letting the user choose a fixed or scale-based iteration limit and the two colours of the gradient.
+Current state: the app renders the set full screen in both orientations, black inside the set and coloured outside it by escape iteration count on a red-to-yellow gradient. The view can be zoomed with a pinch and moved with a drag. A menu button opens an info/settings view on top of the image, showing the image centre, magnification level and iteration limit and letting the user choose a fixed or scale-based iteration limit and the two colours of the gradient.
 
 ## Product requirements
 
@@ -41,7 +41,7 @@ Run from the project root (PowerShell on Windows; use `./gradlew` in Bash).
 ## Tech stack
 
 - Single module `app`, package and namespace `com.example.kmandelbrot`.
-- AGP 9.5.1 with Gradle Kotlin DSL; `minSdk` 34, `targetSdk`/`compileSdk` 37, Java 11.
+- AGP 9.5.3 with Gradle Kotlin DSL; `minSdk` 34, `targetSdk`/`compileSdk` 37, Java 11.
 - AGP 9 has built-in Kotlin support. Do not add the `org.jetbrains.kotlin.android` plugin.
 - The Compose compiler plugin version must equal the Kotlin version bundled with AGP (`kotlin` in the version catalog, currently 2.2.10; check with `.\gradlew.bat buildEnvironment`). Avoid libraries built against a newer Kotlin than that; this is why coroutines is pinned to 1.10.2 (1.11.0 is built against Kotlin 2.2.20).
 - Dependencies are declared in the version catalog `gradle/libs.versions.toml`. Add new ones there and reference them as `libs.…`; never hard-code versions in `build.gradle.kts`. Ask before adding a dependency.
@@ -62,11 +62,12 @@ Keep the fractal maths separate from Android so it can be unit tested on the JVM
   - `iterationSettings` holds the applied `IterationSettings`, also saved in `SavedStateHandle`; `imageIterationLimit` is the limit the image was calculated with. `paletteColors` holds the applied `PaletteColors`, saved the same way. `onSettingsChanged` (called when the info/settings view closes) starts one render, and only if the limit for the current view or the colours change.
   - `startRender`: takes the iteration limit from `iterationSettings`, creates a new bitmap, draws the previous image into it moved and scaled as a preview, then renders the sharp image over it. Each finished band is written into the bitmap on the main thread and bumps a `frame` counter that the canvas reads to redraw, so the preview is replaced band by band. Areas the preview does not cover are transparent, i.e. black.
 - **`renderMandelbrot`** (`MandelbrotRenderer.kt`) – plain Kotlin + coroutines, no Android imports. Calculates the image for a viewport, an iteration limit and the palette colours in bands of rows, in parallel, one worker per CPU core on `Dispatchers.Default`, and hands each band to a callback. Each pixel's colour is looked up from the `iterationColors` table by its escape iteration count.
-- **`Viewport`** – plain Kotlin class holding the centre of the view in the complex plane and a scale (complex units per pixel). Converts pixel coordinates to complex coordinates. Using centre + a single scale keeps the image undistorted. `Viewport.fitWholeSet` gives the view that shows the whole set with a margin for any image size. `transformedBy` applies one pinch/drag step, keeping the point under the fingers fixed; `resizedTo` keeps centre and scale for a new image size; `clamped` enforces the limits; `placementOf` says where an image made for another viewport must be drawn to line up with this one.
+- **`Viewport`** – plain Kotlin class holding the centre of the view in the complex plane and a scale (complex units per pixel). Converts pixel coordinates to complex coordinates. Using centre + a single scale keeps the image undistorted. `Viewport.fitWholeSet` gives the view that shows the whole set with a margin for any image size. `transformedBy` applies one pinch/drag step, keeping the point under the fingers fixed; `resizedTo` keeps centre and scale for a new image size; `clamped` enforces the limits; `placementOf` says where an image made for another viewport must be drawn to line up with this one; `magnification` is the `fitWholeSet` scale for its size divided by its scale, so it is 1 for the whole set and unchanged by rotation.
 - **`escapeIterations`** (`Mandelbrot.kt`) – plain Kotlin: iterate `z = z² + c` up to an iteration limit and return the iteration on which the point escapes (`|z| > 2`), or `NOT_ESCAPED` (0) for a point treated as inside the set. Points in the main cardioid or the period-2 bulb are recognised by formula and return `NOT_ESCAPED` without iterating; this changes no result, only the time taken.
 - **`iterationLimitForScale`** (`Mandelbrot.kt`) – the iteration limit for a scale: `BASE_ITERATION_LIMIT` (256) at a scale of 0.0025 and above, plus 940 for every tenfold magnification, capped at `ITERATION_LIMIT_CAP` (10,000), which is reached just before the deepest zoom. It depends on the scale only, not on the screen size.
 - **`IterationSettings`** (`IterationSettings.kt`) – plain Kotlin: the iteration mode (`SCALE_BASED`, the default, or `FIXED`) and the fixed limit (default 256, allowed 2 to 100,000). `limitFor(scale)` gives the limit for an image: `iterationLimitForScale` or the fixed limit. `parseFixedIterationLimit` validates the text of the "Maximum iteration" field.
 - **`formatCoordinate`** (`CoordinateFormat.kt`) – plain Kotlin: a coordinate as plain decimal text with 16 decimals, for the Info view.
+- **`formatMagnification`** (`MagnificationFormat.kt`) – plain Kotlin: the magnification as text for the Info view, with one decimal below 10 (a trailing `.0` dropped) and as a whole number with thousands separators from 10 up.
 - **`Palette.kt`** – plain Kotlin: `PaletteColors` holds the two colours of the palette (far from the set, default red; edge of the set, default yellow). `colorGradient` builds the 256 gradient colours between two colours as a straight RGB blend, and `iterationColors` builds the lookup table from the result of `escapeIterations` to an ARGB colour. Entry 0 is black (inside the set, not editable); entry n is the gradient colour at position ln(n) / ln(limit), so the colours come in stepped bands and the gradient always spans 1 iteration (far colour) to the current limit (edge colour). A given iteration count therefore gets a colour slightly nearer the far colour as the limit grows with zoom.
 - **`PickerColor.kt`** – plain Kotlin: `pickerColor` turns a position of the colour picker (hue 0..360, tone 0 = black, 0.5 = pure hue, 1 = white; the HSL model at full saturation) into an ARGB colour, and `pickerPositionOf` does the reverse.
 - The canvas and window backgrounds are black, and a new bitmap starts transparent, so the area that is not yet calculated is black.
@@ -86,7 +87,7 @@ Keep the fractal maths separate from Android so it can be unit tested on the JVM
 
 - Kotlin code follows `.claude/rules/kotlin-coding-standards.md` and the official Kotlin code style (`kotlin.code.style=official`).
 - Kotlin sources live under `app/src/main/java/com/example/kmandelbrot/`, with tests mirroring them in `app/src/test/` (JVM) and `app/src/androidTest/` (device).
-- Unit test the viewport mapping, the escape-time calculation, the palette, the picker colours, the iteration settings and the coordinate format; they are pure Kotlin.
+- Unit test the viewport mapping, the escape-time calculation, the palette, the picker colours, the iteration settings, the coordinate format and the magnification format; they are pure Kotlin.
 - User-visible strings go in `res/values/strings.xml`.
 
 ## Git

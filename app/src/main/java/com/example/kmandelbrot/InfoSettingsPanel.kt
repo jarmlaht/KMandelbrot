@@ -99,13 +99,14 @@ fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
 /**
  * The info/settings view with the area around it, covering the whole screen. [onClose] is called with the
  * settings and palette colours to apply when the 'X' or the area outside the view is tapped.
- * [centerRe], [centerIm] and [iterationLimit] describe the image on screen; [settings] and [palette] are
- * those in use.
+ * [centerRe], [centerIm], [magnification] and [iterationLimit] describe the image on screen; [settings] and
+ * [palette] are those in use.
  */
 @Composable
 fun InfoSettingsPanel(
     centerRe: Double?,
     centerIm: Double?,
+    magnification: Double?,
     iterationLimit: Int?,
     settings: IterationSettings,
     palette: PaletteColors,
@@ -164,7 +165,7 @@ fun InfoSettingsPanel(
                             .padding(CONTENT_PADDING),
                     ) {
                         when (selectedTab) {
-                            PanelTab.INFO -> InfoView(centerRe, centerIm, iterationLimit)
+                            PanelTab.INFO -> InfoView(centerRe, centerIm, magnification, iterationLimit)
                             PanelTab.PALETTE -> PaletteView(
                                 farColor = farColor,
                                 edgeColor = edgeColor,
@@ -231,11 +232,15 @@ private fun MenuBar(selectedTab: PanelTab, onTabSelected: (PanelTab) -> Unit, on
 }
 
 @Composable
-private fun InfoView(centerRe: Double?, centerIm: Double?, iterationLimit: Int?) {
+private fun InfoView(centerRe: Double?, centerIm: Double?, magnification: Double?, iterationLimit: Int?) {
     Text(stringResource(R.string.image_center_coordinates), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(ITEM_SPACING))
     Text(stringResource(R.string.coordinate_x, centerRe?.let(::formatCoordinate).orEmpty()))
     Text(stringResource(R.string.coordinate_y, centerIm?.let(::formatCoordinate).orEmpty()))
+    Spacer(Modifier.height(SECTION_SPACING))
+    Text(stringResource(R.string.magnification_level), style = MaterialTheme.typography.titleMedium)
+    Spacer(Modifier.height(ITEM_SPACING))
+    Text(magnification?.let { stringResource(R.string.magnification_value, formatMagnification(it)) }.orEmpty())
     Spacer(Modifier.height(SECTION_SPACING))
     Text(stringResource(R.string.current_iteration_count), style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(ITEM_SPACING))
