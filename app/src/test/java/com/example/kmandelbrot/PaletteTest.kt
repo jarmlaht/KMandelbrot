@@ -1,6 +1,7 @@
 package com.example.kmandelbrot
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -13,7 +14,7 @@ class PaletteTest {
 
     @Test
     fun gradientHas256ColoursFromRedToYellow() {
-        val gradient = colorGradient(red, yellow)
+        val gradient = colorGradient(listOf(red, yellow))
 
         assertEquals(256, gradient.size)
         assertEquals(red, gradient.first())
@@ -22,7 +23,7 @@ class PaletteTest {
 
     @Test
     fun gradientColoursAreOpaqueWithFullRedNoBlueAndGreenEqualToTheIndex() {
-        val gradient = colorGradient(red, yellow)
+        val gradient = colorGradient(listOf(red, yellow))
 
         for (index in gradient.indices) {
             assertEquals("colour $index", red or (index shl 8), gradient[index])
@@ -34,7 +35,7 @@ class PaletteTest {
         val start = 0xFF102030.toInt()
         val end = 0xFF3060F0.toInt()
 
-        val gradient = colorGradient(start, end)
+        val gradient = colorGradient(listOf(start, end))
 
         assertEquals(256, gradient.size)
         assertEquals(start, gradient.first())
@@ -46,7 +47,7 @@ class PaletteTest {
 
     @Test
     fun gradientWithFallingChannelsRunsFromWhiteToBlack() {
-        val gradient = colorGradient(0xFFFFFFFF.toInt(), 0xFF000000.toInt())
+        val gradient = colorGradient(listOf(0xFFFFFFFF.toInt(), 0xFF000000.toInt()))
 
         for (index in gradient.indices) {
             val channel = 255 - index
@@ -59,12 +60,12 @@ class PaletteTest {
     fun gradientBetweenIdenticalColoursIsThatColour() {
         val color = 0xFF336699.toInt()
 
-        assertTrue(colorGradient(color, color).all { it == color })
+        assertTrue(colorGradient(listOf(color, color)).all { it == color })
     }
 
     @Test
     fun gradientColoursAreOpaqueEvenIfTheGivenColoursAreNot() {
-        val gradient = colorGradient(0x00FF0000, 0x80FFFF00.toInt())
+        val gradient = colorGradient(listOf(0x00FF0000, 0x80FFFF00.toInt()))
 
         assertEquals(red, gradient.first())
         assertEquals(yellow, gradient.last())
@@ -75,7 +76,7 @@ class PaletteTest {
         val blue = 0xFF0000FF.toInt()
         val white = 0xFFFFFFFF.toInt()
 
-        val colors = iterationColors(maxIterations = 100, palette = PaletteColors(farColor = blue, edgeColor = white))
+        val colors = iterationColors(maxIterations = 100, palette = PaletteColors(listOf(blue, white)))
 
         assertEquals(COLOR_IN_SET, colors[NOT_ESCAPED])
         assertEquals(blue, colors[1])
@@ -84,7 +85,7 @@ class PaletteTest {
 
     @Test
     fun defaultPaletteIsRedToYellow() {
-        assertEquals(PaletteColors(farColor = red, edgeColor = yellow), PaletteColors())
+        assertEquals(PaletteColors(listOf(red, yellow)), PaletteColors())
     }
 
     @Test
@@ -148,5 +149,65 @@ class PaletteTest {
         assertEquals(COLOR_IN_SET, colors[NOT_ESCAPED])
         assertEquals(red, colors[1])
         assertEquals(yellow, colors[100])
+    }
+
+    @Test
+    fun gradientThroughThreeStopsStartsAndEndsOnTheOuterStops() {
+        val blue = 0xFF0000FF.toInt()
+
+        val gradient = colorGradient(listOf(red, yellow, blue))
+
+        assertEquals(256, gradient.size)
+        assertEquals(red, gradient.first())
+        assertEquals(blue, gradient.last())
+    }
+
+    @Test
+    fun gradientThroughThreeStopsPassesTheMiddleStopHalfway() {
+        val black = 0xFF000000.toInt()
+        val white = 0xFFFFFFFF.toInt()
+
+        val gradient = colorGradient(listOf(black, white, black))
+
+        // The middle stop lies between indices 127 and 128, at 254/255 of the way to white from either side.
+        assertEquals(0xFFFEFEFE.toInt(), gradient[127])
+        assertEquals(0xFFFEFEFE.toInt(), gradient[128])
+    }
+
+    @Test
+    fun gradientThroughFourStopsHitsEachStopExactly() {
+        val blue = 0xFF0000FF.toInt()
+        val white = 0xFFFFFFFF.toInt()
+
+        val gradient = colorGradient(listOf(red, yellow, blue, white))
+
+        assertEquals(red, gradient[0])
+        assertEquals(yellow, gradient[85])
+        assertEquals(blue, gradient[170])
+        assertEquals(white, gradient[255])
+    }
+
+    @Test
+    fun gradientBetweenTwoStopsOfAFourStopGradientIsAnEvenBlend() {
+        val gradient = colorGradient(listOf(red, yellow, red, yellow))
+
+        // Index 1 is 3/255 of the way from red to yellow: green 3.
+        assertEquals(red or (3 shl 8), gradient[1])
+    }
+
+    @Test
+    fun paletteNeedsTwoToFourColours() {
+        assertThrows(IllegalArgumentException::class.java) { PaletteColors(listOf(red)) }
+        assertThrows(IllegalArgumentException::class.java) { PaletteColors(listOf(red, yellow, red, yellow, red)) }
+    }
+
+    @Test
+    fun iterationColorsRunsFromTheFirstToTheLastOfThreeColours() {
+        val blue = 0xFF0000FF.toInt()
+
+        val colors = iterationColors(maxIterations = 100, palette = PaletteColors(listOf(red, yellow, blue)))
+
+        assertEquals(red, colors[1])
+        assertEquals(blue, colors[100])
     }
 }

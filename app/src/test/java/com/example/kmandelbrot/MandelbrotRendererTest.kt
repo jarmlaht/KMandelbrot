@@ -56,7 +56,7 @@ class MandelbrotRendererTest {
 
     @Test
     fun pixelsUseTheGivenPalette() {
-        val palette = PaletteColors(farColor = 0xFF0000FF.toInt(), edgeColor = 0xFFFFFFFF.toInt())
+        val palette = PaletteColors(listOf(0xFF0000FF.toInt(), 0xFFFFFFFF.toInt()))
         val bands = render(palette)
         val colors = iterationColors(maxIterations, palette)
 
@@ -69,6 +69,6 @@ class MandelbrotRendererTest {
             }
         }
         // The far colour is used: the corner of the image escapes on the first iteration.
-        assertEquals(palette.farColor, bands.getValue(0)[0])
+        assertEquals(palette.colors.first(), bands.getValue(0)[0])
     }
 }
