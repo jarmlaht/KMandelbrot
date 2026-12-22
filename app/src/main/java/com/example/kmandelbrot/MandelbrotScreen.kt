@@ -1,9 +1,11 @@
 package com.example.kmandelbrot
 
+import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,14 +21,20 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
+
+/** What is shown on top of the image. */
+private enum class MenuState { CLOSED, ICONS, SETTINGS, SAVE }
 
 @Composable
 fun MandelbrotScreen(
     viewModel: MandelbrotViewModel = viewModel { MandelbrotViewModel(createSavedStateHandle()) },
 ) {
-    var panelOpen by rememberSaveable { mutableStateOf(false) }
+    var menuState by rememberSaveable { mutableStateOf(MenuState.CLOSED) }
+    // The application context, so a Toast shown after a rotation does not hold on to the old activity.
+    val context = LocalContext.current.applicationContext
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(
@@ -34,6 +42,10 @@ fun MandelbrotScreen(
                 .fillMaxSize()
                 .background(Color.Black)
                 .onSizeChanged { viewModel.onSizeChanged(it.width, it.height) }
+                .pointerInput(Unit) {
+                    // A pinch or drag is not a tap: it moves the image and leaves the icon column open.
+                    detectTapGestures { if (menuState == MenuState.ICONS) menuState = MenuState.CLOSED }
+                }
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         viewModel.onTransform(centroid.x, centroid.y, pan.x, pan.y, zoom)
@@ -71,9 +83,19 @@ fun MandelbrotScreen(
                 }
             }
         }
-        // The open view covers the whole screen, so the canvas receives no touches while it is open.
-        if (panelOpen) {
-            InfoSettingsPanel(
+        when (menuState) {
+            // While the save dialog is open, the menu button stays visible under it.
+            MenuState.CLOSED, MenuState.ICONS, MenuState.SAVE -> MainMenu(
+                expanded = menuState == MenuState.ICONS,
+                saveEnabled = viewModel.imageComplete,
+                onMenuClick = {
+                    menuState = if (menuState == MenuState.ICONS) MenuState.CLOSED else MenuState.ICONS
+                },
+                onSettingsClick = { menuState = MenuState.SETTINGS },
+                onSaveClick = { menuState = MenuState.SAVE },
+            )
+            // The open view covers the whole screen, so the canvas receives no touches while it is open.
+            MenuState.SETTINGS -> InfoSettingsPanel(
                 centerRe = viewModel.imageViewport?.centerRe,
                 centerIm = viewModel.imageViewport?.centerIm,
                 magnification = viewModel.imageViewport?.magnification(),
@@ -81,12 +103,27 @@ fun MandelbrotScreen(
                 settings = viewModel.iterationSettings,
                 palette = viewModel.paletteColors,
                 onClose = { settings, palette ->
-                    panelOpen = false
+                    menuState = MenuState.CLOSED
                     viewModel.onSettingsChanged(settings, palette)
                 },
             )
-        } else {
-            MenuButton(onClick = { panelOpen = true })
+        }
+        if (menuState == MenuState.SAVE) {
+            SaveImageDialog(
+                canSave = viewModel.imageComplete,
+                onSave = { fileName ->
+                    menuState = MenuState.CLOSED
+                    viewModel.saveImage(context.contentResolver, fileName) { savedName ->
+                        val text = if (savedName != null) {
+                            context.getString(R.string.image_saved, "$IMAGE_FOLDER/$savedName")
+                        } else {
+                            context.getString(R.string.image_not_saved)
+                        }
+                        Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+                    }
+                },
+                onCancel = { menuState = MenuState.CLOSED },
+            )
         }
     }
 }
