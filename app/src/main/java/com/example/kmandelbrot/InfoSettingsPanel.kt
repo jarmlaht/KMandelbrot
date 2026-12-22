@@ -22,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -52,48 +51,27 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 /** The view fills this fraction of the screen's width and height. */
-private const val PANEL_SCREEN_FRACTION = 0.9f
+internal const val PANEL_SCREEN_FRACTION = 0.9f
 
 private const val PANEL_BACKGROUND_ALPHA = 0.8f
-private const val MENU_BUTTON_BACKGROUND_ALPHA = 0.5f
 
 private val PANEL_BORDER_WIDTH = 1.dp
 private val PANEL_CORNER_RADIUS = 8.dp
 private val CONTENT_PADDING = 16.dp
 private val SECTION_SPACING = 24.dp
-private val ITEM_SPACING = 8.dp
+internal val ITEM_SPACING = 8.dp
 private val RADIO_ROW_MIN_HEIGHT = 48.dp
 
-private val ICON_SIZE = 24.dp
-private val ICON_STROKE_WIDTH = 2.dp
+internal val ICON_SIZE = 24.dp
+internal val ICON_STROKE_WIDTH = 2.dp
 
 /** Distance of an icon's lines from the edge of the icon, as a fraction of its size. */
-private const val ICON_INSET_FRACTION = 0.2f
+internal const val ICON_INSET_FRACTION = 0.2f
 
 private enum class PanelTab(@param:StringRes val titleRes: Int) {
     INFO(R.string.tab_info),
     PALETTE(R.string.tab_palette),
     SETTINGS(R.string.tab_settings),
-}
-
-/** The button that opens the info/settings view: a three-line icon where the view's 'X' will be. */
-@Composable
-fun MenuButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val description = stringResource(R.string.open_menu)
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Box(modifier = Modifier.fillMaxSize(PANEL_SCREEN_FRACTION), contentAlignment = Alignment.TopEnd) {
-            IconButton(
-                onClick = onClick,
-                modifier = Modifier.semantics { contentDescription = description },
-                colors = IconButtonDefaults.iconButtonColors(
-                    containerColor = Color.Black.copy(alpha = MENU_BUTTON_BACKGROUND_ALPHA),
-                    contentColor = Color.White,
-                ),
-            ) {
-                MenuIcon()
-            }
-        }
-    }
 }
 
 /**
@@ -302,26 +280,6 @@ private fun IterationModeOption(label: String, selected: Boolean, onSelect: () -
         // The whole row is selectable, so the button itself takes no clicks.
         RadioButton(selected = selected, onClick = null)
         Text(label)
-    }
-}
-
-/** Three horizontal lines. */
-@Composable
-private fun MenuIcon() {
-    val color = LocalContentColor.current
-    Canvas(modifier = Modifier.size(ICON_SIZE)) {
-        val inset = size.width * ICON_INSET_FRACTION
-        val lineSpacing = (size.height - 2 * inset) / 2
-        for (line in 0..2) {
-            val y = inset + line * lineSpacing
-            drawLine(
-                color = color,
-                start = Offset(inset, y),
-                end = Offset(size.width - inset, y),
-                strokeWidth = ICON_STROKE_WIDTH.toPx(),
-                cap = StrokeCap.Round,
-            )
-        }
     }
 }
 

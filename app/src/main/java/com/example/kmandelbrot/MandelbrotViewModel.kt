@@ -1,5 +1,6 @@
 package com.example.kmandelbrot
 
+import android.content.ContentResolver
 import android.graphics.Bitmap
 import android.graphics.Paint
 import androidx.compose.runtime.getValue
@@ -42,6 +43,10 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
 
     /** The iteration limit [image] was calculated with. Null until the first render starts. */
     var imageIterationLimit: Int? by mutableStateOf(null)
+        private set
+
+    /** True when [image] is fully calculated for [imageViewport] and the view has not moved since. */
+    var imageComplete: Boolean by mutableStateOf(false)
         private set
 
     /** Incremented each time a band is written into [image], to trigger a redraw. */
@@ -87,6 +92,7 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
 
         renderJob?.cancel()
         renderNeeded = true
+        imageComplete = false
         viewport = transformed
     }
 
@@ -111,6 +117,18 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
     }
 
     /**
+     * Saves the image on screen as [fileName] (from [pngFileName]) to [IMAGE_FOLDER], off the main thread.
+     * Does nothing unless [imageComplete]. [onResult] is called on the main thread with the name the file
+     * was saved under, or null if saving failed. Runs in viewModelScope, so a rotation does not stop it.
+     */
+    fun saveImage(contentResolver: ContentResolver, fileName: String, onResult: (savedName: String?) -> Unit) {
+        // A complete bitmap is never written again: each render draws into a new one. So reading it off the
+        // main thread is safe.
+        val completeBitmap = bitmap?.takeIf { imageComplete } ?: return
+        viewModelScope.launch { onResult(savePngToPictures(contentResolver, completeBitmap, fileName)) }
+    }
+
+    /**
      * Replaces [image] with a preview of [viewport] made from the previous image, then renders the sharp
      * image into it band by band.
      */
@@ -118,6 +136,7 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
         val target = viewport ?: return
         renderJob?.cancel()
         renderNeeded = false
+        imageComplete = false
 
         val newBitmap = createBitmap(target.width, target.height)
         val previousBitmap = bitmap
@@ -148,6 +167,8 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
                     frame++
                 }
             }
+            // Not reached when the render is cancelled, as cancellation throws.
+            imageComplete = true
         }
     }
 

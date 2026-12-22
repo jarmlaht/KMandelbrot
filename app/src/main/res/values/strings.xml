@@ -2,6 +2,16 @@
     <string name="app_name">KMandelbrot</string>
     <string name="open_menu">Open menu</string>
     <string name="close_menu">Close</string>
+    <string name="open_settings">Settings</string>
+    <string name="save_image">Save image</string>
+    <string name="file_name">File name</string>
+    <string name="png_extension" translatable="false">.png</string>
+    <string name="file_name_empty">Enter a file name</string>
+    <string name="file_name_invalid">A file name cannot contain / \\ : * ? \" &lt; &gt; |</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="image_saved">Saved to %1$s</string>
+    <string name="image_not_saved">Could not save the image</string>
     <string name="tab_info">Info</string>
     <string name="tab_palette">Palette</string>
     <string name="tab_settings">Settings</string>
