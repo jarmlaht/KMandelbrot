@@ -204,22 +204,18 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
     }
 
     private fun savePaletteColors(palette: PaletteColors) {
-        savedState[KEY_PALETTE_FAR_COLOR] = palette.farColor
-        savedState[KEY_PALETTE_EDGE_COLOR] = palette.edgeColor
+        savedState[KEY_PALETTE_COLORS] = palette.colors.toIntArray()
     }
 
-    /** The saved colours; a missing saved value falls back to its default. */
-    private fun restoredPaletteColors(): PaletteColors {
-        val defaults = PaletteColors()
-        return PaletteColors(
-            farColor = savedState.get<Int>(KEY_PALETTE_FAR_COLOR) ?: defaults.farColor,
-            edgeColor = savedState.get<Int>(KEY_PALETTE_EDGE_COLOR) ?: defaults.edgeColor,
-        )
-    }
+    /** The saved colours; a missing or invalid saved value falls back to the default palette. */
+    private fun restoredPaletteColors(): PaletteColors =
+        savedState.get<IntArray>(KEY_PALETTE_COLORS)
+            ?.takeIf { it.size in MIN_PALETTE_COLORS..MAX_PALETTE_COLORS }
+            ?.let { PaletteColors(it.toList()) }
+            ?: PaletteColors()
 
     private companion object {
-        const val KEY_PALETTE_FAR_COLOR = "paletteFarColor"
-        const val KEY_PALETTE_EDGE_COLOR = "paletteEdgeColor"
+        const val KEY_PALETTE_COLORS = "paletteColors"
         const val KEY_CENTER_RE = "centerRe"
         const val KEY_CENTER_IM = "centerIm"
         const val KEY_SCALE = "scale"

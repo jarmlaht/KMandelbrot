@@ -94,15 +94,15 @@ fun InfoSettingsPanel(
     var limitText by rememberSaveable { mutableStateOf(settings.fixedLimit.toString()) }
     var mode by rememberSaveable { mutableStateOf(settings.mode) }
 
-    // The edited palette: the two colours, which box the picker edits, and the position of the picker.
-    var farColor by rememberSaveable { mutableIntStateOf(palette.farColor) }
-    var edgeColor by rememberSaveable { mutableIntStateOf(palette.edgeColor) }
-    var edgeSelected by rememberSaveable { mutableStateOf(false) }
-    var hue by rememberSaveable { mutableFloatStateOf(pickerPositionOf(palette.farColor).hue) }
-    var tone by rememberSaveable { mutableFloatStateOf(pickerPositionOf(palette.farColor).tone) }
+    // The edited palette: the colour boxes (null = empty), which box the picker edits, and the position of
+    // the picker.
+    var boxes by rememberSaveable { mutableStateOf(paletteBoxes(palette)) }
+    var selectedBox by rememberSaveable { mutableIntStateOf(0) }
+    var hue by rememberSaveable { mutableFloatStateOf(pickerPositionOf(palette.colors.first()).hue) }
+    var tone by rememberSaveable { mutableFloatStateOf(pickerPositionOf(palette.colors.first()).tone) }
 
     fun setSelectedColor(color: Int) {
-        if (edgeSelected) edgeColor = color else farColor = color
+        boxes = withBoxColor(boxes, selectedBox, color)
     }
 
     fun movePickerTo(color: Int) {
@@ -115,7 +115,7 @@ fun InfoSettingsPanel(
         onClose(
             // An empty or out-of-range field keeps the previous value.
             IterationSettings(mode, parseFixedIterationLimit(limitText) ?: settings.fixedLimit),
-            PaletteColors(farColor, edgeColor),
+            paletteOf(boxes),
         )
     }
 
@@ -145,9 +145,8 @@ fun InfoSettingsPanel(
                         when (selectedTab) {
                             PanelTab.INFO -> InfoView(centerRe, centerIm, magnification, iterationLimit)
                             PanelTab.PALETTE -> PaletteView(
-                                farColor = farColor,
-                                edgeColor = edgeColor,
-                                edgeSelected = edgeSelected,
+                                boxes = boxes,
+                                selectedBox = selectedBox,
                                 hue = hue,
                                 tone = tone,
                                 onHueChange = {
@@ -158,15 +157,22 @@ fun InfoSettingsPanel(
                                     tone = it
                                     setSelectedColor(pickerColor(hue, tone))
                                 },
-                                onBoxSelected = { edge ->
-                                    // Only the picker moves; the colours stay as they are.
-                                    edgeSelected = edge
-                                    movePickerTo(if (edge) edgeColor else farColor)
+                                onBoxSelected = { index ->
+                                    // Only the picker moves; the colours stay as they are. For an empty
+                                    // box the picker stays where it is.
+                                    selectedBox = index
+                                    boxes[index]?.let(::movePickerTo)
+                                },
+                                onRemoveColor = {
+                                    boxes = withColorRemoved(boxes, selectedBox)
+                                    // A later colour may have moved into the selected box.
+                                    boxes[selectedBox]?.let(::movePickerTo)
                                 },
                                 onReset = {
-                                    farColor = COLOR_RED
-                                    edgeColor = COLOR_YELLOW
-                                    movePickerTo(if (edgeSelected) edgeColor else farColor)
+                                    val defaults = PaletteColors()
+                                    boxes = paletteBoxes(defaults)
+                                    selectedBox = 0
+                                    movePickerTo(defaults.colors.first())
                                 },
                             )
                             PanelTab.SETTINGS -> SettingsView(

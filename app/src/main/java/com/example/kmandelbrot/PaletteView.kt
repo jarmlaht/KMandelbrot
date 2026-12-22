@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
@@ -47,6 +48,11 @@ private val COLOR_BOX_SIZE = 72.dp
 private val BORDER_WIDTH = 1.dp
 private val SELECTED_BORDER_WIDTH = 3.dp
 
+private const val BOXES_PER_ROW = 2
+
+/** Alpha of the border and '+' of an empty box that cannot be selected yet. */
+private const val DISABLED_BOX_ALPHA = 0.38f
+
 /** The gradient box fills this fraction of the Palette view's width. */
 private const val GRADIENT_WIDTH_FRACTION = 0.9f
 
@@ -59,20 +65,21 @@ private val HUE_BAR_COLORS: List<Color> = List(HUE_STOP_COUNT) { stop ->
 }
 
 /**
- * The content of the Palette tab: the instruction, the hue and brightness bars, the two colour boxes, the
- * gradient between them and the reset button. [hue] and [tone] are the position of the bars; the box chosen
- * by [edgeSelected] is the one they edit. Colours are opaque ARGB.
+ * The content of the Palette tab: the instruction, the hue and brightness bars, the colour boxes in a 2×2
+ * grid, the gradient through the filled boxes, and the Remove color and Reset buttons. [boxes] are the box
+ * colours, opaque ARGB or null for an empty box (see [paletteBoxes]); [selectedBox] is the one the bars
+ * edit. [hue] and [tone] are the position of the bars.
  */
 @Composable
 fun PaletteView(
-    farColor: Int,
-    edgeColor: Int,
-    edgeSelected: Boolean,
+    boxes: List<Int?>,
+    selectedBox: Int,
     hue: Float,
     tone: Float,
     onHueChange: (Float) -> Unit,
     onToneChange: (Float) -> Unit,
-    onBoxSelected: (edge: Boolean) -> Unit,
+    onBoxSelected: (index: Int) -> Unit,
+    onRemoveColor: () -> Unit,
     onReset: () -> Unit,
 ) {
     val pureHue = Color(pickerColor(hue, PURE_COLOR_TONE))
@@ -95,35 +102,48 @@ fun PaletteView(
             description = stringResource(R.string.palette_brightness),
             onFractionChange = onToneChange,
         )
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalArrangement = Arrangement.spacedBy(PALETTE_ITEM_SPACING),
         ) {
-            ColorBox(
-                color = farColor,
-                selected = !edgeSelected,
-                description = stringResource(R.string.palette_far_color),
-                onClick = { onBoxSelected(false) },
-            )
-            ColorBox(
-                color = edgeColor,
-                selected = edgeSelected,
-                description = stringResource(R.string.palette_edge_color),
-                onClick = { onBoxSelected(true) },
-            )
+            for (row in boxes.indices.chunked(BOXES_PER_ROW)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for (index in row) {
+                        val color = boxes[index]
+                        val number = index + 1
+                        ColorBox(
+                            color = color,
+                            selected = index == selectedBox,
+                            enabled = canSelectBox(boxes, index),
+                            description = if (color != null) {
+                                stringResource(R.string.palette_color, number)
+                            } else {
+                                stringResource(R.string.palette_color_empty, number)
+                            },
+                            onClick = { onBoxSelected(index) },
+                        )
+                    }
+                }
+            }
         }
         Box(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .fillMaxWidth(GRADIENT_WIDTH_FRACTION)
                 .height(BAR_HEIGHT)
-                .background(Brush.horizontalGradient(listOf(Color(farColor), Color(edgeColor))))
+                // Brush spaces the colours evenly, as colorGradient does.
+                .background(Brush.horizontalGradient(paletteOf(boxes).colors.map { Color(it) }))
                 .border(BORDER_WIDTH, Color.LightGray),
         )
-        TextButton(onClick = onReset, modifier = Modifier.align(Alignment.End)) {
-            Text(stringResource(R.string.palette_reset))
+        Row(modifier = Modifier.align(Alignment.End)) {
+            TextButton(onClick = onRemoveColor, enabled = canRemoveColor(boxes, selectedBox)) {
+                Text(stringResource(R.string.palette_remove_color))
+            }
+            TextButton(onClick = onReset) {
+                Text(stringResource(R.string.palette_reset))
+            }
         }
     }
 }
@@ -179,18 +199,37 @@ private fun ColorBar(
     }
 }
 
-/** A square filled with [color] that selects itself when tapped; the selected box has a thicker border. */
+/**
+ * A square filled with [color] that selects itself when tapped; the selected box has a thicker border.
+ * An empty box ([color] null) is black with a '+'. A box that is not [enabled] ignores taps and is dimmed.
+ */
 @Composable
-private fun ColorBox(color: Int, selected: Boolean, description: String, onClick: () -> Unit) {
+private fun ColorBox(color: Int?, selected: Boolean, enabled: Boolean, description: String, onClick: () -> Unit) {
+    val alpha = if (enabled) 1f else DISABLED_BOX_ALPHA
     Box(
         modifier = Modifier
             .size(COLOR_BOX_SIZE)
             .semantics { contentDescription = description }
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .background(Color(color))
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .background(if (color != null) Color(color) else Color.Black)
             .border(
                 width = if (selected) SELECTED_BORDER_WIDTH else BORDER_WIDTH,
-                color = if (selected) Color.White else Color.LightGray,
+                color = if (selected) Color.White else Color.LightGray.copy(alpha = alpha),
             ),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        if (color == null) PlusSign(Color.LightGray.copy(alpha = alpha))
+    }
+}
+
+/** A '+' marking an empty colour box. */
+@Composable
+private fun PlusSign(color: Color) {
+    Canvas(modifier = Modifier.size(ICON_SIZE)) {
+        val near = size.width * ICON_INSET_FRACTION
+        val far = size.width - near
+        val middle = size.width / 2
+        drawLine(color, Offset(near, middle), Offset(far, middle), ICON_STROKE_WIDTH.toPx(), StrokeCap.Round)
+        drawLine(color, Offset(middle, near), Offset(middle, far), ICON_STROKE_WIDTH.toPx(), StrokeCap.Round)
+    }
 }
