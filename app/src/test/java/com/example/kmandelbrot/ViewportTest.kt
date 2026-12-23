@@ -90,6 +90,17 @@ class ViewportTest {
     }
 
     @Test
+    fun zoomingInAndOutByTheSameFactorAtThePointReturnsTheSameView() {
+        val zoomedIn2x = zoomedIn.transformedBy(focusX = 300.0, focusY = 700.0, panX = 0.0, panY = 0.0, zoom = 2.0)
+
+        val back = zoomedIn2x.transformedBy(focusX = 300.0, focusY = 700.0, panX = 0.0, panY = 0.0, zoom = 0.5)
+
+        assertEquals(zoomedIn.centerRe, back.centerRe, delta)
+        assertEquals(zoomedIn.centerIm, back.centerIm, delta)
+        assertEquals(zoomedIn.scale, back.scale, delta)
+    }
+
+    @Test
     fun pinchKeepsThePointUnderTheFingersFixed() {
         val zoomed = zoomedIn.transformedBy(focusX = 300.0, focusY = 700.0, panX = 0.0, panY = 0.0, zoom = 2.0)
 

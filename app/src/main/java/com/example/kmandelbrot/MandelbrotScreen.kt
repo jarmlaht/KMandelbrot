@@ -1,17 +1,18 @@
 package com.example.kmandelbrot
 
+import android.view.ViewConfiguration
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -28,13 +29,22 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 /** What is shown on top of the image. */
 private enum class MenuState { CLOSED, ICONS, SETTINGS, SAVE }
 
+/** A double-tap magnifies the view by this factor around the tap; a triple-tap by its inverse. */
+private const val TAP_ZOOM_IN = 2.0
+private const val TAP_ZOOM_OUT = 1 / TAP_ZOOM_IN
+
 @Composable
 fun MandelbrotScreen(
     viewModel: MandelbrotViewModel = viewModel { MandelbrotViewModel(createSavedStateHandle()) },
 ) {
     var menuState by rememberSaveable { mutableStateOf(MenuState.CLOSED) }
-    // The application context, so a Toast shown after a rotation does not hold on to the old activity.
-    val context = LocalContext.current.applicationContext
+    // The activity context reads the display density; the Toast uses the application context, so a Toast
+    // shown after a rotation does not hold on to the old activity.
+    val activityContext = LocalContext.current
+    val context = activityContext.applicationContext
+    val doubleTapSlop = remember(activityContext) {
+        ViewConfiguration.get(activityContext).scaledDoubleTapSlop.toFloat()
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Canvas(
@@ -42,9 +52,14 @@ fun MandelbrotScreen(
                 .fillMaxSize()
                 .background(Color.Black)
                 .onSizeChanged { viewModel.onSizeChanged(it.width, it.height) }
-                .pointerInput(Unit) {
+                .pointerInput(doubleTapSlop) {
                     // A pinch or drag is not a tap: it moves the image and leaves the icon column open.
-                    detectTapGestures { if (menuState == MenuState.ICONS) menuState = MenuState.CLOSED }
+                    detectMultiTapGestures(
+                        doubleTapSlop = doubleTapSlop,
+                        onTap = { if (menuState == MenuState.ICONS) menuState = MenuState.CLOSED },
+                        onDoubleTap = { viewModel.onTapZoom(it.x, it.y, TAP_ZOOM_IN) },
+                        onTripleTap = { viewModel.onTapZoom(it.x, it.y, TAP_ZOOM_OUT) },
+                    )
                 }
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
