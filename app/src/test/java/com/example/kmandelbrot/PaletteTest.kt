@@ -1,6 +1,9 @@
 package com.example.kmandelbrot
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -209,5 +212,99 @@ class PaletteTest {
 
         assertEquals(red, colors[1])
         assertEquals(blue, colors[100])
+    }
+
+    private fun cyclic(cycleLength: Int): PaletteColors = PaletteColors(cyclic = true, cycleLength = cycleLength)
+
+    @Test
+    fun defaultPaletteIsNotCyclicWithCycleLength64() {
+        val palette = PaletteColors()
+
+        assertFalse(palette.cyclic)
+        assertEquals(64, palette.cycleLength)
+    }
+
+    @Test
+    fun cycleLengthMustBeInTwoToTenThousand() {
+        assertThrows(IllegalArgumentException::class.java) { PaletteColors(cycleLength = 1) }
+        assertThrows(IllegalArgumentException::class.java) { PaletteColors(cycleLength = 10_001) }
+        assertEquals(2, PaletteColors(cycleLength = 2).cycleLength)
+        assertEquals(10_000, PaletteColors(cycleLength = 10_000).cycleLength)
+    }
+
+    @Test
+    fun parseCycleLengthAcceptsWholeNumbersInRange() {
+        assertEquals(2, parseCycleLength("2"))
+        assertEquals(64, parseCycleLength("64"))
+        assertEquals(10_000, parseCycleLength("10000"))
+    }
+
+    @Test
+    fun parseCycleLengthRejectsEmptyOutOfRangeAndNonNumericText() {
+        assertNull(parseCycleLength(""))
+        assertNull(parseCycleLength("1"))
+        assertNull(parseCycleLength("10001"))
+        assertNull(parseCycleLength("abc"))
+    }
+
+    @Test
+    fun cyclicPaletteKeepsPointsInTheSetBlack() {
+        assertEquals(0xFF000000.toInt(), iterationColors(maxIterations = 1000, palette = cyclic(64))[0])
+    }
+
+    @Test
+    fun cyclicPaletteStartsWithTheFirstColourAndReachesTheLastHalfwayThroughTheCycle() {
+        val colors = iterationColors(maxIterations = 1000, palette = cyclic(64))
+
+        assertEquals(red, colors[1])
+        assertEquals(yellow, colors[1 + 32])
+    }
+
+    @Test
+    fun cyclicPaletteRepeatsEveryCycleLengthIterations() {
+        val colors = iterationColors(maxIterations = 1000, palette = cyclic(64))
+
+        for (iterations in 1..1000 - 64) {
+            assertEquals("iterations $iterations", colors[iterations], colors[iterations + 64])
+        }
+    }
+
+    @Test
+    fun cyclicPaletteIsMirroredWithinACycle() {
+        val colors = iterationColors(maxIterations = 1000, palette = cyclic(64))
+
+        for (step in 1 until 64) {
+            assertEquals("step $step", colors[1 + step], colors[1 + 64 - step])
+        }
+    }
+
+    @Test
+    fun cyclicPaletteRisesLinearlyToTheMiddleOfTheCycle() {
+        val colors = iterationColors(maxIterations = 1000, palette = cyclic(4))
+
+        assertEquals(listOf(0, 128, 255, 128, 0), (1..5).map { green(colors[it]) })
+    }
+
+    @Test
+    fun cyclicPaletteOfLengthTwoAlternatesBetweenTheFirstAndLastColour() {
+        val colors = iterationColors(maxIterations = 10, palette = cyclic(2))
+
+        assertEquals(listOf(red, yellow, red, yellow), (1..4).map { colors[it] })
+    }
+
+    @Test
+    fun cyclicColoursDoNotDependOnTheIterationLimit() {
+        val small = iterationColors(maxIterations = 256, palette = cyclic(64))
+        val large = iterationColors(maxIterations = 10_000, palette = cyclic(64))
+
+        assertArrayEquals(small, large.copyOf(small.size))
+    }
+
+    @Test
+    fun cycleLengthDoesNotChangeANonCyclicPalette() {
+        val default = iterationColors(maxIterations = 1000, palette = PaletteColors())
+        val otherLength = iterationColors(maxIterations = 1000, palette = PaletteColors(cycleLength = 7))
+
+        assertArrayEquals(default, otherLength)
     }
 }

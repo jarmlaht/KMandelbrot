@@ -33,4 +33,7 @@
     <string name="palette_color">Color %1$d</string>
     <string name="palette_color_empty">Color %1$d, empty</string>
     <string name="palette_remove_color">Remove color</string>
+    <string name="cyclic_palette">Cyclic palette</string>
+    <string name="cycle_length">Cycle length</string>
+    <string name="cycle_length_range">%1$,d – %2$,d</string>
 </resources>
