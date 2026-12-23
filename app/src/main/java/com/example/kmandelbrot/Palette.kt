@@ -22,19 +22,40 @@ const val MIN_PALETTE_COLORS = 2
 /** A palette has at most this many colours. */
 const val MAX_PALETTE_COLORS = 4
 
+/** Smallest cycle length of a cyclic palette, in iterations. */
+const val MIN_CYCLE_LENGTH = 2
+
+/** Largest cycle length of a cyclic palette, in iterations. */
+const val MAX_CYCLE_LENGTH = 10_000
+
+/** Cycle length of a cyclic palette until the user changes it, in iterations. */
+const val DEFAULT_CYCLE_LENGTH = 64
+
 private const val LAST_GRADIENT_INDEX = PALETTE_SIZE - 1
 
 /**
  * The colours the palette is built from, as opaque ARGB: from the colour of points far from the set
- * (escape on the first iteration) to the colour at its edge (escape on the last iteration).
+ * (escape on the first iteration) to the colour at its edge (escape on the last iteration). When [cyclic],
+ * the gradient repeats every [cycleLength] iterations instead of being stretched once over 1..limit;
+ * [cycleLength] is kept while [cyclic] is off.
  */
-data class PaletteColors(val colors: List<Int> = listOf(COLOR_RED, COLOR_YELLOW)) {
+data class PaletteColors(
+    val colors: List<Int> = listOf(COLOR_RED, COLOR_YELLOW),
+    val cyclic: Boolean = false,
+    val cycleLength: Int = DEFAULT_CYCLE_LENGTH,
+) {
     init {
         require(colors.size in MIN_PALETTE_COLORS..MAX_PALETTE_COLORS) {
             "a palette needs $MIN_PALETTE_COLORS to $MAX_PALETTE_COLORS colours, got ${colors.size}"
         }
+        require(cycleLength in MIN_CYCLE_LENGTH..MAX_CYCLE_LENGTH) {
+            "cycleLength must be in $MIN_CYCLE_LENGTH..$MAX_CYCLE_LENGTH, was $cycleLength"
+        }
     }
 }
+
+/** The number in [text] if it is a whole number in [MIN_CYCLE_LENGTH]..[MAX_CYCLE_LENGTH], otherwise null. */
+fun parseCycleLength(text: String): Int? = text.toIntOrNull()?.takeIf { it in MIN_CYCLE_LENGTH..MAX_CYCLE_LENGTH }
 
 /**
  * The gradient of [PALETTE_SIZE] opaque ARGB colours through [stops], evenly spaced: the first stop at
@@ -73,7 +94,9 @@ private fun blendedChannel(startColor: Int, endColor: Int, shift: Int, offset: I
  * Lookup table from the result of [escapeIterations] to an ARGB colour, of size [maxIterations] + 1.
  * Index [NOT_ESCAPED] is [COLOR_IN_SET]. Index n (1..[maxIterations]) is the colour at position
  * ln(n) / ln(maxIterations) along the gradient of [palette], so 1 iteration has its first colour and
- * [maxIterations] iterations its last colour.
+ * [maxIterations] iterations its last colour. When [PaletteColors.cyclic], index n is instead the colour of
+ * a mirrored cycle of [PaletteColors.cycleLength] iterations, see [cyclicGradientIndex], whatever
+ * [maxIterations] is.
  */
 fun iterationColors(
     maxIterations: Int = BASE_ITERATION_LIMIT,
@@ -85,9 +108,25 @@ fun iterationColors(
     return IntArray(maxIterations + 1) { iterations ->
         if (iterations == NOT_ESCAPED) {
             COLOR_IN_SET
+        } else if (palette.cyclic) {
+            gradient[cyclicGradientIndex(iterations, palette.cycleLength)]
         } else {
             val position = ln(iterations.toDouble()) / logMaxIterations
             gradient[(gradient.lastIndex * position).roundToInt()]
         }
     }
+}
+
+/**
+ * The gradient index for [iterations] (1 or more) in a mirrored cycle of [cycleLength] iterations: the
+ * position in the cycle, ((iterations - 1) mod cycleLength) / cycleLength, runs linearly from the first
+ * colour to the last one halfway through the cycle and back, so iteration 1 has the first colour and the
+ * cycle has no seam.
+ */
+private fun cyclicGradientIndex(iterations: Int, cycleLength: Int): Int {
+    val step = (iterations - 1) % cycleLength
+    // Distance from the start of the cycle, folded at its middle, in units of 1 / (2 * cycleLength).
+    val folded = minOf(step, cycleLength - step) * 2
+    // Adding half the divisor rounds to the nearest index instead of down.
+    return (LAST_GRADIENT_INDEX * folded + cycleLength / 2) / cycleLength
 }

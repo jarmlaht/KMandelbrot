@@ -12,10 +12,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
 private val PALETTE_ITEM_SPACING = 16.dp
@@ -48,10 +55,12 @@ private val COLOR_BOX_SIZE = 72.dp
 private val BORDER_WIDTH = 1.dp
 private val SELECTED_BORDER_WIDTH = 3.dp
 
+private val CHECKBOX_ROW_MIN_HEIGHT = 48.dp
+
 private const val BOXES_PER_ROW = 2
 
-/** Alpha of the border and '+' of an empty box that cannot be selected yet. */
-private const val DISABLED_BOX_ALPHA = 0.38f
+/** Alpha of what cannot be used yet: an empty box that cannot be selected, the cycle length title. */
+private const val DISABLED_ALPHA = 0.38f
 
 /** The gradient box fills this fraction of the Palette view's width. */
 private const val GRADIENT_WIDTH_FRACTION = 0.9f
@@ -66,9 +75,10 @@ private val HUE_BAR_COLORS: List<Color> = List(HUE_STOP_COUNT) { stop ->
 
 /**
  * The content of the Palette tab: the instruction, the hue and brightness bars, the colour boxes in a 2×2
- * grid, the gradient through the filled boxes, and the Remove color and Reset buttons. [boxes] are the box
- * colours, opaque ARGB or null for an empty box (see [paletteBoxes]); [selectedBox] is the one the bars
- * edit. [hue] and [tone] are the position of the bars.
+ * grid, the gradient through the filled boxes, the Cyclic palette option with its cycle length, and the
+ * Remove color and Reset buttons. [boxes] are the box colours, opaque ARGB or null for an empty box (see
+ * [paletteBoxes]); [selectedBox] is the one the bars edit. [hue] and [tone] are the position of the bars.
+ * [cyclic] is the state of the option and [cycleLengthText] the text of the cycle length field.
  */
 @Composable
 fun PaletteView(
@@ -76,9 +86,13 @@ fun PaletteView(
     selectedBox: Int,
     hue: Float,
     tone: Float,
+    cyclic: Boolean,
+    cycleLengthText: String,
     onHueChange: (Float) -> Unit,
     onToneChange: (Float) -> Unit,
     onBoxSelected: (index: Int) -> Unit,
+    onCyclicChange: (Boolean) -> Unit,
+    onCycleLengthTextChange: (String) -> Unit,
     onRemoveColor: () -> Unit,
     onReset: () -> Unit,
 ) {
@@ -137,6 +151,8 @@ fun PaletteView(
                 .background(Brush.horizontalGradient(paletteOf(boxes).colors.map { Color(it) }))
                 .border(BORDER_WIDTH, Color.LightGray),
         )
+        CyclicPaletteOption(checked = cyclic, onCheckedChange = onCyclicChange)
+        CycleLengthField(text = cycleLengthText, enabled = cyclic, onTextChange = onCycleLengthTextChange)
         Row(modifier = Modifier.align(Alignment.End)) {
             TextButton(onClick = onRemoveColor, enabled = canRemoveColor(boxes, selectedBox)) {
                 Text(stringResource(R.string.palette_remove_color))
@@ -145,6 +161,47 @@ fun PaletteView(
                 Text(stringResource(R.string.palette_reset))
             }
         }
+    }
+}
+
+/** The 'Cyclic palette' checkbox with its title on the right; the whole row toggles it. */
+@Composable
+private fun CyclicPaletteOption(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = CHECKBOX_ROW_MIN_HEIGHT)
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange),
+        horizontalArrangement = Arrangement.spacedBy(ITEM_SPACING),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The whole row is toggleable, so the box itself takes no clicks.
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(stringResource(R.string.cyclic_palette))
+    }
+}
+
+/** The 'Cycle length' title and number field, usable only when [enabled]. */
+@Composable
+private fun CycleLengthField(text: String, enabled: Boolean, onTextChange: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(ITEM_SPACING)) {
+        Text(
+            stringResource(R.string.cycle_length),
+            style = MaterialTheme.typography.titleMedium,
+            // Greyed like the field while the cyclic palette is off.
+            color = if (enabled) Color.Unspecified else LocalContentColor.current.copy(alpha = DISABLED_ALPHA),
+        )
+        OutlinedTextField(
+            value = text,
+            onValueChange = { newText -> onTextChange(newText.filter { it in '0'..'9' }) },
+            enabled = enabled,
+            isError = parseCycleLength(text) == null,
+            supportingText = {
+                Text(stringResource(R.string.cycle_length_range, MIN_CYCLE_LENGTH, MAX_CYCLE_LENGTH))
+            },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
     }
 }
 
@@ -205,7 +262,7 @@ private fun ColorBar(
  */
 @Composable
 private fun ColorBox(color: Int?, selected: Boolean, enabled: Boolean, description: String, onClick: () -> Unit) {
-    val alpha = if (enabled) 1f else DISABLED_BOX_ALPHA
+    val alpha = if (enabled) 1f else DISABLED_ALPHA
     Box(
         modifier = Modifier
             .size(COLOR_BOX_SIZE)

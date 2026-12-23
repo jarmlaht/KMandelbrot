@@ -100,6 +100,8 @@ fun InfoSettingsPanel(
     var selectedBox by rememberSaveable { mutableIntStateOf(0) }
     var hue by rememberSaveable { mutableFloatStateOf(pickerPositionOf(palette.colors.first()).hue) }
     var tone by rememberSaveable { mutableFloatStateOf(pickerPositionOf(palette.colors.first()).tone) }
+    var cyclic by rememberSaveable { mutableStateOf(palette.cyclic) }
+    var cycleLengthText by rememberSaveable { mutableStateOf(palette.cycleLength.toString()) }
 
     fun setSelectedColor(color: Int) {
         boxes = withBoxColor(boxes, selectedBox, color)
@@ -115,7 +117,11 @@ fun InfoSettingsPanel(
         onClose(
             // An empty or out-of-range field keeps the previous value.
             IterationSettings(mode, parseFixedIterationLimit(limitText) ?: settings.fixedLimit),
-            paletteOf(boxes),
+            // An empty or out-of-range cycle length keeps the previous value.
+            paletteOf(boxes).copy(
+                cyclic = cyclic,
+                cycleLength = parseCycleLength(cycleLengthText) ?: palette.cycleLength,
+            ),
         )
     }
 
@@ -149,6 +155,8 @@ fun InfoSettingsPanel(
                                 selectedBox = selectedBox,
                                 hue = hue,
                                 tone = tone,
+                                cyclic = cyclic,
+                                cycleLengthText = cycleLengthText,
                                 onHueChange = {
                                     hue = it
                                     setSelectedColor(pickerColor(hue, tone))
@@ -163,6 +171,8 @@ fun InfoSettingsPanel(
                                     selectedBox = index
                                     boxes[index]?.let(::movePickerTo)
                                 },
+                                onCyclicChange = { cyclic = it },
+                                onCycleLengthTextChange = { cycleLengthText = it },
                                 onRemoveColor = {
                                     boxes = withColorRemoved(boxes, selectedBox)
                                     // A later colour may have moved into the selected box.
@@ -173,6 +183,8 @@ fun InfoSettingsPanel(
                                     boxes = paletteBoxes(defaults)
                                     selectedBox = 0
                                     movePickerTo(defaults.colors.first())
+                                    cyclic = defaults.cyclic
+                                    cycleLengthText = defaults.cycleLength.toString()
                                 },
                             )
                             PanelTab.SETTINGS -> SettingsView(

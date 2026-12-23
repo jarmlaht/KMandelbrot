@@ -106,14 +106,14 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
      * colours change.
      */
     fun onSettingsChanged(iterationSettings: IterationSettings, paletteColors: PaletteColors) {
-        val paletteChanged = paletteColors != this.paletteColors
-        if (iterationSettings == this.iterationSettings && !paletteChanged) return
+        if (iterationSettings == this.iterationSettings && paletteColors == this.paletteColors) return
+        val coloursChanged = changesImageColours(this.paletteColors, paletteColors)
         this.iterationSettings = iterationSettings
         this.paletteColors = paletteColors
         saveIterationSettings(iterationSettings)
         savePaletteColors(paletteColors)
         val current = viewport ?: return
-        if (paletteChanged || iterationSettings.limitFor(current.scale) != imageIterationLimit) startRender()
+        if (coloursChanged || iterationSettings.limitFor(current.scale) != imageIterationLimit) startRender()
     }
 
     /**
@@ -203,19 +203,37 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
         )
     }
 
+    /** False when only the cycle length of a non-cyclic palette changes, which does not change the image. */
+    private fun changesImageColours(old: PaletteColors, new: PaletteColors): Boolean =
+        old.colors != new.colors ||
+            old.cyclic != new.cyclic ||
+            (new.cyclic && old.cycleLength != new.cycleLength)
+
     private fun savePaletteColors(palette: PaletteColors) {
         savedState[KEY_PALETTE_COLORS] = palette.colors.toIntArray()
+        savedState[KEY_CYCLIC_PALETTE] = palette.cyclic
+        savedState[KEY_CYCLE_LENGTH] = palette.cycleLength
     }
 
-    /** The saved colours; a missing or invalid saved value falls back to the default palette. */
-    private fun restoredPaletteColors(): PaletteColors =
-        savedState.get<IntArray>(KEY_PALETTE_COLORS)
-            ?.takeIf { it.size in MIN_PALETTE_COLORS..MAX_PALETTE_COLORS }
-            ?.let { PaletteColors(it.toList()) }
-            ?: PaletteColors()
+    /** The saved palette; a missing or invalid saved value falls back to its default. */
+    private fun restoredPaletteColors(): PaletteColors {
+        val defaults = PaletteColors()
+        return PaletteColors(
+            colors = savedState.get<IntArray>(KEY_PALETTE_COLORS)
+                ?.takeIf { it.size in MIN_PALETTE_COLORS..MAX_PALETTE_COLORS }
+                ?.toList()
+                ?: defaults.colors,
+            cyclic = savedState.get<Boolean>(KEY_CYCLIC_PALETTE) ?: defaults.cyclic,
+            cycleLength = savedState.get<Int>(KEY_CYCLE_LENGTH)
+                ?.takeIf { it in MIN_CYCLE_LENGTH..MAX_CYCLE_LENGTH }
+                ?: defaults.cycleLength,
+        )
+    }
 
     private companion object {
         const val KEY_PALETTE_COLORS = "paletteColors"
+        const val KEY_CYCLIC_PALETTE = "cyclicPalette"
+        const val KEY_CYCLE_LENGTH = "cycleLength"
         const val KEY_CENTER_RE = "centerRe"
         const val KEY_CENTER_IM = "centerIm"
         const val KEY_SCALE = "scale"
