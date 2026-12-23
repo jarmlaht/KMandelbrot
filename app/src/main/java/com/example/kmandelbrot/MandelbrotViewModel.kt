@@ -96,6 +96,25 @@ class MandelbrotViewModel(private val savedState: SavedStateHandle) : ViewModel(
         viewport = transformed
     }
 
+    /**
+     * A double- or triple-tap at ([focusX], [focusY]) in pixels: magnifies the view by [zoom] around that
+     * point and renders it. Does nothing if the view does not change (at a zoom limit).
+     */
+    fun onTapZoom(focusX: Float, focusY: Float, zoom: Double) {
+        val current = viewport ?: return
+        val zoomed = current.transformedBy(
+            focusX = focusX.toDouble(),
+            focusY = focusY.toDouble(),
+            panX = 0.0,
+            panY = 0.0,
+            zoom = zoom,
+        )
+        if (zoomed == current) return
+        viewport = zoomed
+        // Cancels a running render, and draws the previous image scaled as the preview.
+        startRender()
+    }
+
     /** All fingers lifted: recalculate the image if the view changed during the gesture. */
     fun onGestureEnd() {
         if (renderNeeded) startRender()
